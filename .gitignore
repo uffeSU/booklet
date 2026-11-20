@@ -1,0 +1,15 @@
+# Rendered output
+*.pdf
+*.tex
+*.log
+*_files/
+_book/
+.quarto/
+
+# RStudio
+.Rproj.user/
+.Rhistory
+.RData
+
+# Not tracked
+booklet_v2_local_version.qmd

@@ -1,0 +1,429 @@
+---
+project:
+     type: book
+
+title: "Häfte för statistikstudenter"
+subtitle: Statistiska institutionen, Stockholms universitet
+author: "Ulf Högnäs"
+date: 2026-03-01  
+date-modified: today
+from: markdown  
+format: pdf
+header-center: "abc"
+titlepage: true
+toc: true
+toc-depth: 2
+toc-own-page: true
+toc-title: "Innehållsförteckning"
+number-sections: true
+number-depth: 4
+---
+
+# Exempel på en inlämningsuppgift
+
+Det här är ett exempel på hur en del av en bra laborationsrapport eller inlämningsuppgift kan se ut. Efter exemplet följer avsnitt @sec-comments, **Kommentarer till exemplet**, med några förklaringar och påminnelser.
+
+------------------------------------------------------------------------
+
+Grupp 3: Gerolamo Cardano och Ove Frank.
+
+## Inledning
+
+I den här uppgiften skulle vi analysera datamängden `olympic_athletes` från paketet `olympicAthletes`. Vi följde exemplet i datorlaborationsinstruktionerna och använde paketen i `tidyverse` för att bearbeta data och skapa diagram.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+library(olympicAthletes)
+library(tidyverse)
+library(patchwork)
+```
+
+## Uppgift 1
+
+Vi skulle skapa en tabell över följande guldmedaljörer från samtliga idrotter:
+
+-   den yngsta
+-   den äldsta
+-   den tyngsta
+
+För varje kategori använde vi `filter()` från paketet `dplyr` för att välja ut observationer med värdet `"Gold"`. Funktionen `filter()` låter oss bestämma vilka rader som ska behållas och vilka som ska tas bort. När vi hade valt ut raderna med `medal == "Gold"` använde vi `slice_max()` och `slice_min()` för att välja raderna med de största respektive minsta värdena för den aktuella variabeln.
+
+```{r}
+#| echo: false
+# Symbolen |> (pipe) betyder att vi "skickar vidare" det som står till 
+# vänster till funktionen till höger. Vi skickar sedan datamängden 
+# olympic_athletes till funktionen filter(). Därefter skickar vi filtrerade 
+# data till slice_min för att välja raden med det minsta värdet på age.
+youngest <- olympic_athletes |> 
+  # det här är filter() från paketet dplyr
+  # vi väljer rader där medal är "Gold"
+  filter(medal == "Gold") |>
+  # slice_min() väljer rader med de minsta värdena på en variabel
+  slice_min(age)
+oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(age)
+heaviest <- olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(weight)
+
+# vi slår ihop raderna ovan till en datamängd så att vi kan göra en 
+# snygg tabell.
+# Argumentet .id i bind_rows skapar en ny kolumn med de namn
+# som vi ger varje rad
+records <- bind_rows(
+  Youngest = youngest,
+  Oldest   = oldest,
+  Heaviest = heaviest,
+  .id = "record"
+) |>
+  # select låter oss välja vilka kolumner som ska ingå i tabellen
+  select(record, name, age, weight, sport, year)
+# visa tabellen
+records
+```
+
+Vi blev förvånade över att den äldsta guldmedaljören var 72 år. En sökning på [Wikipedia](https://en.wikipedia.org/wiki/Julio_Velasco) visade att Julio Velasco var förbundskapten för Italiens damlandslag i volleyboll 2024. Detta är ett datakvalitetsproblem, eftersom tränare inte belönas med olympiska medaljer för sitt arbete som tränare. Vi lade till `n = 3` i `slice_max` i förhoppningen att hitta faktiska guldmedaljörer. Detta ger de tre högst rankade observationerna efter ålder, inklusive eventuella delade placeringar.
+
+```{r}
+#| echo: false
+three_oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  # n = 3 i slice_max() tar med de tre största värdena, inklusive delade placeringar
+  slice_max(age, n = 3) |> 
+  select(name, age, team, sport, year)
+three_oldest
+```
+
+Om vi utesluter tränarna Velasco och Popovich delar Charles Jacobus och Oscar Gomer Swahn förstaplatsen. Båda var 64 år när de vann guld. Ytterligare en sökning på Wikipedia visade att både Jacobus och Swahn vann guld som aktiva idrottare.
+
+## Uppgift 2
+
+*Välj en olympisk gren. Illustrera fördelningen av längd bland samtliga medaljörer sedan 1972. Kommentera.*
+
+Vi valde grenen herrsingel i tennis. För att illustrera fördelningen valde vi ett histogram och ett lådagram. Paketet `patchwork` gjorde det möjligt att visa histogrammet och lådagrammet tillsammans i en figur.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+# vi filtrerar på gren och år och sparar resultatet som en ny tibble
+tennis_males <- olympic_athletes |>
+  # ersätt NA i medal med text
+  replace_na(list(medal = "No medal")) |>
+  # sport == "Tennis" är överflödigt eftersom ingen annan idrott har
+  # grenen "Tennis Men's Singles"
+  filter(sport == "Tennis", event == "Tennis Men's Singles", 
+                year >= 1972)
+
+# ggplot() skapar ett tomt diagram. Vi vill att positionen ska bero på height och
+# != betyder "inte lika med". Vi filtrerar fram idrottare som inte tillhör
+# kategorin "No medal". Det är ett enkelt sätt att välja ut alla som
+# har vunnit en medalj.
+medalists <- tennis_males |>
+  filter(medal != "No medal")
+tennis_histogram <- ggplot(medalists, aes(x = height)) +
+  # vi föredrar multiplar av 5 cm framför de automatiskt valda klassgränserna
+  geom_histogram(breaks = seq(170, 205, 5)) +
+  labs(title = "Heights of Men's Singles Medalists since 1972") +
+  # utan att ange y-axelns skala fick vi värden som 7,5 på
+  # y-axeln, vilket inte ser bra ut för antal
+  scale_y_continuous(breaks = seq(0, 10, by = 2)) +
+  # axis.title.x = element_blank() tar bort x-axelns titel.
+  # Skalan kommer att visas under lådagrammet.
+  theme(axis.title.x = element_blank(),
+        axis.text.x = element_blank())
+
+tennis_box <- ggplot(medalists, aes(x = height)) + 
+  geom_boxplot() +
+  labs(x = "height (cm)") +
+  scale_x_continuous(
+    limits = c(170, 205),
+    breaks = seq(170, 205, 5)
+  ) + 
+  theme(
+    aspect.ratio = 0.1,
+    panel.grid = element_blank(),
+    panel.grid.major.x = element_line(color = "white"),
+    axis.title.y = element_blank(),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  )
+# I patchwork betyder "/" att diagrammen ska placeras ovanför/under varandra
+tennis_histogram / tennis_box   +
+  plot_layout(heights = c(3, 1))
+```
+
+Histogrammet visar längdfördelningens form, men också vissa exakta frekvenser. Vi ser till exempel att exakt 16 medaljörer (7 + 9) ligger i intervallet över 180 cm till och med 190 cm.
+
+Lådagrammet visar tydligt minimi- och maximivärdena (175 cm och 200 cm, inga outliers) samt medianen. Det visar också att de flesta medaljörerna är ganska långa: lådans vänstra kant motsvarar den 25:e percentilen (182 cm). Observera att samma spelare kan förekomma mer än en gång.
+
+------------------------------------------------------------------------
+
+# Kommentarer till exemplet {#sec-comments}
+
+## Utelämna sådant som inte behövs
+
+Upprepa inte all text i inlämningsuppgiften eller labrapportintruktionerna. För varje uppgift kan ni antingen sammanfatta vad ni skulle göra, som i uppgift 1, eller återge hela eller delar av den aktuella problemtexten, som i uppgift 2. Oavsett vilket bör ni använda tydliga rubriker så att den som rättar enkelt kan hitta era svar, till exempel ”Uppgift 1”.
+
+Vårt exempel är skrivet i Quarto, vilket gör det mycket enkelt att inkludera kod. Det betyder inte att ni ska ta med all kod i den färdiga rapporten. Kod som är gemensam för alla studenter bör inte inkluderas i rapporten. Meddelanden och varningar bör också döljas. Ni kan utesluta dessa delar med lämpliga *exekveringsalternativ* i början av kodblocket.
+
+::: {.callout-note icon=false  title="Exempel på exekveringsalternativ"}
+```
+#| echo: false
+#| message: false
+#| warning: false
+library(olympicAthletes)
+library(tidyverse)
+library(patchwork)
+```
+:::
+
+Läs mer om exekveringsalternativ i Quarto i @sec-execution.
+
+## Svara med text och tänk kritiskt
+
+Det räcker inte att lämna in kod och diagram. Varje uppgift eller fråga bör besvaras med åtminstone en kort beskrivning av vad ni har gjort och hur ni har gjort det. Om ni kan beskriva vad ni gjort är det mer sannolikt att ni förstår och kommer ihåg det senare.
+
+Om ni använder kod eller ett arbetssätt som inte ingår i laborationen bör ni vara särskilt noga med att förklara vad ni har gjort. Om en funktion eller ett paket inte behandlas på laborationerna kanske läraren inte heller känner till det. `R` är ett stort programmeringsspråk.
+
+Tänk kritiskt kring det ni presenterar. I vårt exempel anges den äldsta guldmedaljören först som en 72-årig man som påstås ha vunnit guld i volleyboll 2024. Stämmer det? Studenterna undersökte saken och upptäckte att Velasco var tränare och därför inte fått någon guldmedalj.
+
+## Kodkommentarer
+
+Oavsett om ni skriver rapporten i Quarto eller i något annat program, till exempel Word, bör ni lämna in en kodfil tillsammans med rapporten. Om det är en laborationsrapport kan det vara lämpligt att inkludera större delen av koden ni har skrivit. För andra inlämningsuppgifter kan ni vilja dölja det mesta av koden i själva rapporten. Här är en del av koden från exempeluppgiften, med kommentarer.
+
+```{r}
+#| eval: false
+# Symbolen |> (pipe) betyder att vi "skickar vidare" det som står till 
+# vänster till funktionen till höger. Vi skickar sedan datamängden 
+# olympic_athletes till funktionen filter(). Därefter skickar vi filtrerade 
+# data till slice_min för att välja raden med det minsta värdet på age.
+youngest <- olympic_athletes |> 
+  # det här är filter() från paketet dplyr
+  # vi väljer rader där medal är "Gold"
+  filter(medal == "Gold") |>
+  # slice_min() väljer rader med de minsta värdena på en variabel
+  slice_min(age)
+oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(age)
+heaviest <- olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(weight)
+
+# vi slår ihop raderna ovan till en datamängd så att vi kan göra en  
+# snygg tabell
+# Argumentet .id i bind_rows skapar en ny kolumn med de namn
+# som vi ger varje rad
+records <- bind_rows(
+  Youngest = youngest,
+  Oldest   = oldest,
+  Heaviest = heaviest,
+  .id = "record"
+) |>
+  # select låter oss välja vilka kolumner som ska ingå i tabellen
+  select(record, name, age, weight, sport, year)
+# visa tabellen
+records
+```
+
+I koden i de grå kodblocken ser ni kommentarer som börjar med `#`. Tecknet talar om för `R` att resten av raden ska ignoreras. På så sätt kan vi förklara vad vi gör. Om vi tog med alla dessa kommentarer i den löpande texten skulle rapporten däremot bli tung att läsa. Kodkommentarer är en central del av programmering, så se till att ni vänjer er vid att använda dem från början.
+
+Vad bör man kommentera, och hur mycket? En tumregel är att ni bör lägga till en kommentar som förklarar vad en kodrad gör om ni inte har använt funktionen eller tekniken i en tidigare uppgift. Kommer ni att minnas vad varje argument gör nästa gång ni tittar på koden? Om ni är osäkra bör ni förklara det i en kommentar. Här föreställer vi oss att studenterna inte har använt pipe-operatorn `|>` tidigare. De förklarar för sig själva och för läraren hur operatorn fungerar:
+
+::: {.callout-note icon=false title="Exempel på kodkommentarer"}
+```
+# Symbolen |> (pipe) betyder att vi "skickar vidare" det som står till 
+# vänster till funktionen till höger. Vi skickar sedan datamängden 
+# olympic_athletes till funktionen filter(). Därefter skickar vi filtrerade 
+# data till slice_min för att välja raden med det minsta värdet på age.
+```
+:::
+
+Kommentarer är särskilt viktiga när man arbetar i grupp. Vanligtvis skrivs en enskild kodrad av en person, men alla gruppmedlemmar måste förstå fullt ut vad som har gjorts. Ett bra sätt att kontrollera att ni har förstått ett kodblock som någon annan har skrivit är att radera personens kommentarer och försöka skriva egna.
+
+# Quarto och Markdown
+
+Quarto är *an open-source scientific and technical publishing system* [(quarto.org)](https://quarto.org/), utvecklat av Posit PBC, företaget bakom RStudio. Med Quarto kan vi kombinera text och R-kod i ett dokument som sedan kan omvandlas till en PDF- eller HTML-fil. Det här dokumentet är skrivet i Quarto.
+
+## Markdown
+
+Texten i ett Quarto-dokument skrivs med ett mycket enkelt *markup-språk* som heter Markdown. Markdown-kod ser till största delen ut som vanlig text, men gör det möjligt att formatera text med till exempel rubriker, underrubriker, punktlistor, länkar och mycket annat. Här är ett exempel på Markdown-kod:
+
+::: {.callout-note icon=false title="Exempel på Markdown-syntax"}
+```
+# En rubrik
+
+Lite text.
+
+## En underrubrik
+
+Underrubriken "Markdown" ovan är ett exempel.
+
+Bindestreck skapar punktlistor, men listan måste föregås av en
+blankrad och det ska finnas ett mellanslag efter varje bindestreck.
+
+- Markdown-syntax är lätt att skriva
+- Koden är också lätt att läsa
+    1. en numrerad lista
+    2. under en punkt i punktlistan
+    3. gör ett indrag med fyra mellanslag
+```
+:::
+
+De sista punkterna kommer att se ut så här när ni *renderar* dokumentet till en PDF-fil:
+
+- Markdown-syntax är lätt att skriva
+- Koden är också lätt att läsa
+    1. en numrerad lista
+    2. under en punkt i punktlistan
+    3. gör ett indrag med fyra mellanslag
+
+Ni kan också skriva snygga matematiska formler med hjälp av LaTeX. Det kommer vi att gå igenom under datorlaborationerna, men här är ett exempel:
+
+$$
+    \sum_{k = 1}^{\infty} \frac{1}{3^k} = \frac{1}{2}.
+$$
+
+## R-kod och Quarto
+
+Med Quarto kan vi infoga R-kod i kodblock. När vi renderar dokumentet försöker Quarto köra R-koden, såvida vi inte säger åt Quarto att låta bli, vilket förklaras i avsnitt @sec-execution. Ett R-kodblock inleds med tre *bakåtvända apostrofer* (backticks) följda av `{r}` och avslutas med tre sådana tecken utan `{r}`, så här:
+
+$$
+\begin{align*}
+& \texttt{```\{r\}} \\
+& \texttt{x <- seq(0, 2*pi)} \\
+& \texttt{y <- sin(x)} \\
+& \texttt{plot(x, y, type = "l")} \\
+& \texttt{abline(h = 0, lty = 3)} \\
+& \texttt{```} 
+\end{align*}
+$$
+Om ni tar med detta i ert Quarto-dokument kommer Quarto att köra koden när dokumentet renderas. Här är resultatet:
+
+```{r}
+x <- seq(0, 2*pi, by = 0.001)
+y <- sin(x) 
+plot(x, y, type = "l")
+abline(h = 0, lty = 3)
+```
+
+## Rendera en PDF med TinyTeX
+
+Ni kan rendera ett Quarto-dokument till en PDF- eller HTML-fil med knappen `Render`. För att rendera en PDF måste ni först installera `tinytex`. Kör följande rader i RStudio:
+
+```
+install.packages("tinytex")
+tinytex::install_tinytex()
+```
+
+För att skapa en PDF när ni renderar måste ni ange formatet `pdf` i början av dokumentet.
+
+## Exekveringsalternativ {#sec-execution}
+
+### Inledning
+
+Här förklarar jag fem användbara *exekveringsalternativ* i Quarto. Genom att lägga till en eller flera rader som börjar med `#|` kan ni styra vilken kod som körs och vad som visas i det renderade dokumentet.
+
+\begin{align*}
+    & \texttt{```\{r\}} \\
+    & \# \vert \texttt{ echo: false} \\
+    & \texttt{[Er kod skrivs här]} \\
+    & \texttt{```} 
+\end{align*}
+Dessa rader ska placeras högst upp i kodblocket, som i exemplet ovan. I de följande avsnitten förklarar vi varje exekveringsalternativ. Fler tips och detaljer finns på <https://quarto.org/docs/computations/execution-options.html>.
+
+### Sammanfattning
+
+| Exekveringsalternativ | Visa kod | Köra kod | Visa utdata | Varningar | Meddelanden |
+|--------|----|----|----|----|----|
+| *standard* | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ |
+| `#| eval: false` | $\checkmark$ | $\times$ | $\times$ | $\times$ | $\times$ |
+| `#| echo: false` | $\times$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ |
+| `#| include: false` | $\times$ | $\checkmark$ | $\times$ | $\times$ | $\times$ |
+| `#| warning: false` | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\times$ | $\checkmark$ |
+| `#| message: false` | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\times$ |
+
+### eval
+
+Om ni anger `#| eval: false` körs inte `R`-koden när dokumentet renderas. Observera att själva koden visas, men att raden `#| eval: false` inte visas i det renderade dokumentet.
+
+```{r}
+#| eval: false
+# Den här koden kommer inte att köras eftersom vi har lagt till #| eval: false
+# ... högst upp i kodblocket
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dnorm(x)), type = "l",
+     main = "t-distribution (df = 2.5) vs. normal, log scale",
+     ylab = "log density")
+lines(x, log(dt(x, df = 2.5)), col = "red")
+legend("topright", c("normal", "t-dist."), 
+       lty = c(1, 1), col = c("black", "red"), cex = 0.7)
+```
+
+Koden visas alltså, men körs inte, vilket ni kan se ovan.
+
+### echo
+
+Om ni anger `#| echo: false` visas inte koden, men den körs (såvida ni inte förhindrar körningen på något annat sätt).
+
+```{r}
+#| echo: false
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dnorm(x)), type = "l",
+     main = "t-distribution (df = 2.5) vs. normal, log scale",
+     ylab = "log density")
+lines(x, log(dt(x, df = 2.5)), col = "red")
+legend("topright", c("normal", "t-dist."), 
+       lty = c(1, 1), col = c("black", "red"),
+       cex = 0.7)
+```
+
+Ovan ser vi resultatet utan kodblocket. Med `#| echo: false` körs koden, men den *visas inte* i det renderade dokumentet.
+
+### include
+
+Om ni anger `#| include: false` körs koden, men **ingenting** visas:
+
+-   ingen kod
+-   inga utdata
+-   inga diagram
+-   inga varningar eller meddelanden
+
+Jämför med `echo`, som också låter koden köras och döljer själva koden, men fortfarande visar utdata, diagram, varningar och meddelanden.
+
+```{r}
+#| include: false
+print("The code will not show")
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dt(x, df = 2.5)), type = "l",
+     main = "t-distribution, log scale")
+```
+
+Det här kan vara användbart om ni vill köra kod som ingår i uppgiften eller datorlaborationen utan att ta med den i laborationsrapporten.
+
+### warning
+
+Om ni anger `#| warning: false` kommer varningar inte att visas.
+
+```{r}
+#| warning: false
+# log(-1) ger normalt varningstexten
+# "Warning in log(-1) : NaNs produced"
+# men inte om vi använder #| warning: false
+log(-1)
+```
+
+Använd `#| warning: false` för att dölja de flesta varningar. Vanliga varningsmeddelanden hör inte hemma i laborationsrapporter eller heminlämningsuppgifter.
+
+### message
+
+Om ni anger `#| message: false` visas inga meddelanden (men varningar kan fortfarande visas).
+
+```{r}
+#| message: false
+message("This message will not print")
+```
