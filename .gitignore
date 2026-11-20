@@ -13,3 +13,6 @@ _book/
 
 # Not tracked
 booklet_v2_local_version.qmd
+
+# Published PDF
+!booklet_svenska.pdf
