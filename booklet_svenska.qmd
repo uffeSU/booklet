@@ -330,7 +330,7 @@ Här förklarar jag fem användbara *exekveringsalternativ* i Quarto. Genom att 
 
 \begin{align*}
     & \texttt{```\{r\}} \\
-    & \# \vert \texttt{ echo: false} \\
+    & \texttt{\#\vert}\,\texttt{echo: false} \\
     & \texttt{[Er kod skrivs här]} \\
     & \texttt{```} 
 \end{align*}
