@@ -1,0 +1,424 @@
+---
+project:
+     type: book
+
+title: "Booklet for Statistics Students"
+subtitle: Department of Statistics, Stockholm University
+author: "Ulf Högnäs"
+date: 2026-03-01  
+date-modified: today
+from: markdown  
+format: pdf
+header-center: "abc"
+titlepage: true
+toc: true
+toc-depth: 2
+toc-own-page: true
+toc-title: "Table of Contents"
+number-sections: true
+number-depth: 4
+---
+
+# Assignment Example
+
+This is an example of what part of a good lab report or assignment might look like. The example is followed by section @sec-comments, **Comments on the Example**, with some explanations and reminders.
+
+\vspace{2em}
+
+------------------------------------------------------------------------
+
+## Intro
+
+In this assignment, we were asked to analyse the data set `olympic_athletes` from the package `olympicAthletes`. Following the example set by the computer lab instructions, we used the `tidyverse` packages to manipulate the data and make plots.
+
+```{r}
+#| include: false
+library(olympicAthletes)
+library(tidyverse)
+library(patchwork)
+```
+
+## Problem 1
+
+We were asked to create a table with the following gold medalists across all sports:
+
+-   the youngest
+-   the oldest
+-   the heaviest
+
+For each category, we used `filter()` from the package `dplyr` to filter for `"Gold"`. The function `filter()` let us choose which rows should be kept and which should be dropped. After selecting only the rows with `medal == "Gold"`, we used `slice_max()` and `slice_min()`, which allowed us to select the rows with the smallest or largest values of the vaiable of interest.
+
+```{r}
+#| echo: false
+# The pipe symbol |> means that we "pass" whatever is to the left into the 
+# function on the right. We pass the data olympic_athletes into the 
+# function filter(). Then we pass the filtered data into slice_min to 
+# extract the row with the smallest age value
+youngest <- olympic_athletes |> 
+  # this is filter() from the package dplyr
+  # we select rows where medal is "Gold"
+  filter(medal == "Gold") |>
+  # slice_min() selects rows with the smallest of a variable
+  slice_min(age)
+oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(age)
+heaviest <- olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(weight)
+
+# we combine the rows from above into one data set so we can make a 
+# nice table
+# The argument .id in bind_rows creates a new column with the  
+# names that we give each row
+records <- bind_rows(
+  Youngest = youngest,
+  Oldest   = oldest,
+  Heaviest = heaviest,
+  .id = "record"
+) |>
+  # select lets us choose which columns to include in the table
+  select(record, name, age, weight, sport, year)
+# display the table
+records
+```
+
+We were surprised to find that the oldest gold medalist was 72 years old. A [Wikipedia](https://en.wikipedia.org/wiki/Julio_Velasco) search revealed that Julio Velasco was the head coach of the Italian women's national volleyball team in 2024. This reveals a data quality issue since coaches are not awarded olympic medals for being coaches. We added `n = 3` to `slice_max` in hopes of finding actual gold medalists, which lists the three highest-ranked records by age, including ties.
+
+```{r}
+#| echo: false
+three_oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  # n = 3 in slice_max() includes the three largest with ties kept together
+  slice_max(age, n = 3) |> 
+  select(name, age, team, sport, year)
+three_oldest
+```
+
+If we exclude coaches Velasco and Popovich, it is a tie between Charles Jacobus and Oscar Gomer Swahn, both gold medalists at 64 years of age. Another wikipedia search revealed that Jacobus and Swahn both won gold as athletes.
+
+## Problem 2
+
+*Choose an Olympic event. Illustrate the distribution of heights among all medalists since 1972. Comment.*
+
+We choose the event Tennis, Men's Singles. As illustration, we chose a histogram and a boxplot. The package `patchwork` allowed us to plot the histogram and boxplot together in one figure.
+
+```{r}
+#| echo: false
+#| message: false
+#| warning: false
+# we filter for the event and years and save this as a new tibble 
+tennis_males <- olympic_athletes |>
+  # replace NA in medals with text
+  replace_na(list(medal = "No medal")) |>
+  # Sport=="Tennis" is redundant since no other sport has 
+  # the event "Tennis Men's Singles"
+  filter(sport == "Tennis", event == "Tennis Men's Singles", 
+                year >= 1972)
+
+# ggplot() creates an empty plot. We want position to depend on height and 
+# != means not equal to. We filter for atheletes who do not belong to the 
+# category "No medal". This is an easy way to filter for everyone who
+# won a medal. 
+medalists <- tennis_males |>
+  filter(medal != "No medal")
+tennis_histogram <- ggplot(medalists, aes(x = height)) +
+  # we like multiples of 5 cm better than the automatic break choices
+  geom_histogram(breaks = seq(170, 205, 5)) +
+  labs(title = "Heights of Men's Singles Medalists since 1972") +
+  # without setting the y-scale, we got counts like 7.5 on
+  # the y-axis scale, which is ugly
+  scale_y_continuous(breaks = seq(0, 10, by = 2)) +
+  # axis.title.x = element_blank() removes the text on the
+  # x-axis. This scale will be written under the boxplot.
+  theme(axis.title.x = element_blank(),
+        axis.text.x = element_blank())
+
+tennis_box <- ggplot(medalists, aes(x = height)) + 
+  geom_boxplot() +
+  labs(x = "height (cm)") +
+  scale_x_continuous(
+    limits = c(170, 205),
+    breaks = seq(170, 205, 5)
+  ) + 
+  theme(
+    aspect.ratio = 0.1,
+    panel.grid = element_blank(),
+    panel.grid.major.x = element_line(color = "white"),
+    axis.title.y = element_blank(),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank()
+  )
+# In patchwork, "/" means that the two plots should be over/under
+tennis_histogram / tennis_box   +
+  plot_layout(heights = c(3, 1))
+```
+
+The histogram reveals the shape of the distribution of heights, but also some precise counts. For example, we see that a exactly 16 medalists (7 + 9) fall into the interval greater than 180 cm and less-than-or-equal-to 190 cm. 
+
+The boxplot shows the min and max clearly (175 cm and 200 cm, no outliers) and the median It aslo captures that the majority of the medalists are quite tall: the left edge of the box is equal to the 25th percentile (182 cm). It should be noted that the same player can occur more than once.
+
+------------------------------------------------------------------------
+
+# Comments on the Example {#sec-comments}
+
+## Leave Out Unnessary Stuff
+
+Do not repeat the entire assignment text. For the problems, you may either summarize what was asked as in Problem 1, or repeat all or part of the problem text, as in Problem 2. Whatever you do, please mark your answer with rubrics so your grader can keep find them easily, e.g. "Problem 1".
+
+Our example is written in Quarto, which makes it very easy to include code. This does not mean that you should include all code in the rendered report. Code that is given in the assignment should be hidden and not included in your report. Messages or warnings should also be hidden. You can exclude these elements with carefully chosen *execution options* at the start of the code block. 
+
+::: {.callout-note icon=false  title="Execution Option Example"}
+```
+#| include: false
+library(olympicAthletes)
+library(tidyverse)
+library(patchwork)
+```
+:::
+
+For more on Execution Options in Quarto, see @sec-execution.
+
+## Answer with Text and Think Critically
+
+It is not enough to submit code and plots. Each problem or question should be answered with at least a brief decription of what you have done and how you did it. If you can describe what you did, you are more likely to understand and remember it later.
+
+If you include code or a style that is not part of the lab, you should be extra careful to explain what you have done. If a function or package is not covered in the labs, your teacher might not be familiar with them either. `R` is a large language.
+
+Think critically about what you present. In our example, the oldest gold medalist is first listed as a 72 year-old man who supposedly won gold in volleyball, 2024. Is this correct? The students investigated and found that Velasco was a coach and therefore he was not really awarded a gold medal.
+
+## Code Comments
+
+Whether you write your report in Quarto or with something else like Word, you should submit a code file along with your report. If it is a lab report, you may want to include most of the code that you wrote. For other assingments, you might want to hide most of the code in the written report. Here is some of the code from the example assignment, with comments.
+
+```{r}
+#| eval: false
+# The pipe symbol |> means that we "pass" whatever is to the left into the 
+# function on the right. We pass the data olympic_athletes into the 
+# function filter(). Then we pass the filtered data into slice_min to 
+# extract the row with the smallest age value
+youngest <- olympic_athletes |> 
+  # this is filter() from the package dplyr
+  # we select rows where medal is "Gold"
+  filter(medal == "Gold") |>
+  # slice_min() selects rows with the smallest of a variable
+  slice_min(age)
+oldest <-  olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(age)
+heaviest <- olympic_athletes |> 
+  filter(medal == "Gold") |>
+  slice_max(weight)
+
+# we combine the rows from above into one data set so we can make a 
+# nice table
+# The argument .id in bind_rows creates a new column with the  
+# names that we give each row
+records <- bind_rows(
+  Youngest = youngest,
+  Oldest   = oldest,
+  Heaviest = heaviest,
+  .id = "record"
+) |>
+  # select lets us choose which columns to include in the table
+  select(record, name, age, weight, sport, year)
+# display the table
+records
+```
+
+Throughout the code in the grey code blocks, you see comments starting with `#`. The hashtag tells `R` that this line should be skipped. This allows us to explain what we do, but if we included all these comments in the text, the text would be tedious to read. Code comments are a central part of writing code, so please make sure that you get into this habit from the start.
+
+What and how much should you comment? A rule of thumb should be that unless you have used a function or a technique in an earler assignment, you should include a comment explaining what the line does. Will you remember what each argument does next time you look at the code? If you are not sure that you will, you should include an explanation in your comments. Here, we imagine that the students have not used the pipe operator `|>` before. They explain to themselves and to the teacher how this operator works:
+
+::: {.callout-note icon=false title="Code Comments Example"}
+```         
+# The pipe symbol |> means that we "pass" whatever is to the left into the
+# function on the right. We pass the data olympic_athletes into the
+# function filter(). Then we pass the filtered data into slice_min to
+# extract the row with the smallest age value
+```
+:::
+
+Commenting is extra important when working in a group. Typically, an individual line of code is written by one person, but each group member needs to fully understand what was done. A good way to ensure that you have understood a block of code written by another person is to delete their comments and try to write your own.
+
+# Quarto and Markdown
+
+Quarto is an *an open-source scientific and technical publishing system* [(quarto.org)](https://quarto.org/), developed by Posit PCB, the makers of R Studio. Quarto lets us combine text and R code into one document, which we can turn into a pdf file or and HTML file. This document is written in Quarto.
+
+## Markdown
+
+The text in a Quarto document is written in a very simple *markup language* called markdown. Markdown code mostly looks like regular text, but it allows us to format the text with things like headings, sub-headings, bullet points, links, and much more. Here is an example of some markdown code:
+
+::: {.callout-note icon=false title="Some Markdown Syntax"}
+```
+# A heading
+
+Some text.
+
+## A sub-heading
+
+The sub-heading 'Markdown' above is an example.
+
+Dashes create bullet points, but you need to start the list with an
+empty line and you need a blankspace after each dash.
+
+- Markdown syntax is easy to write
+- It is also easy to read the code
+    1. an numbered list
+    2. under a bullet point 
+    3. indent with four blankspaces 
+```
+:::
+
+The last bullet points will look like this once you *render* the document into a pdf file:
+
+- Markdown syntax is easy to write
+- It is also easy to read the code
+    1. an numbered list
+    2. under a bullet point 
+    3. indent with four blankspaces 
+
+You can also write beautiful formulas with something called LaTeX. This will be covered in computer labs, but here is an example:
+
+$$
+    \sum_{k = 1}^{\infty} \frac{1}{3^k} = \frac{1}{2}.
+$$
+
+## R Code and Quarto
+
+Quarto allows us to incorporate R code in code blocks. When we render the document, Quarto will attempt to run the R code, unless we tell Quarto to not run it, as explained in section @sec-execution. The R code block begins and ends with tripple *backticks* plus `{r}` and ends with just tripple backticks, like this
+
+$$
+\begin{align*}
+& \texttt{```\{r\}} \\
+& \texttt{x <- seq(0, 2*pi)} \\
+& \texttt{y <- sin(x)} \\
+& \texttt{plot(x, y, type = "l")} \\
+& \texttt{abline(h = 0, lty = 3)} \\
+& \texttt{```} 
+\end{align*}
+$$
+If you include this in your Quarto document, Quarto will run the code once you render. This is the result:
+
+```{r}
+x <- seq(0, 2*pi, by = 0.001)
+y <- sin(x) 
+plot(x, y, type = "l")
+abline(h = 0, lty = 3)
+```
+
+## Rendering a pdf with tinytex
+
+You can render a quarto document into a pdf or HTML document with the `Render` arrow. To render a pdf, you must first install something called `tinytex`. Run the following lines in R Studio:
+
+```
+install.packages("tinytex")
+tinytex::install_tinytex()
+```
+
+To make a pdf when you render, you need to set format to `pdf` in the beginning of your document.
+
+## Execution Options {#sec-execution}
+
+### Intro
+
+Here I will explain five useful *execution options* in Quarto. By including one or more of the lines beginning with `#|`, you can control which code is executed and what appears in the rendered document.
+
+\begin{align*}
+    & \texttt{```\{r\}} \\
+    & \# \vert \texttt{ echo: false} \\
+    & \texttt{[Your code goes here]} \\
+    & \texttt{```} 
+\end{align*} These should be placed at the top of the code chunk, as shown above. In the next sections, we will explain each execution option. For more tips and details, visit <https://quarto.org/docs/computations/execution-options.html>
+
+### Summary
+
+| Execution Option | Code display | Code execution | Output display | Warnings | Messages |
+|--------|----|----|----|----|----|
+| *default* | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ |
+| `#| eval: false` | $\checkmark$ | $\times$ | $\times$ | $\times$ | $\times$ |
+| `#| echo: false` | $\times$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ |
+| `#| include: false` | $\times$ | $\checkmark$ | $\times$ | $\times$ | $\times$ |
+| `#| warning: false` | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\times$ | $\checkmark$ |
+| `#| message: false` | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\checkmark$ | $\times$ |
+
+### eval
+
+Setting `#| eval: false` prevents `R` from running the code when the document is rendered. Note that the code is shown, but the line `#| eval: false` itself is not displayed in the rendered document.
+
+```{r}
+#| eval: false
+# This code will not be executed, since we included #| eval: false
+# ...at the top of the code chunk
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dnorm(x)), type = "l",
+     main = "t-distribution (df = 2.5) vs. normal, log scale",
+     ylab = "log density")
+lines(x, log(dt(x, df = 2.5)), col = "red")
+legend("topright", c("normal", "t-dist."), 
+       lty = c(1, 1), col = c("black", "red"), cex = 0.7)
+```
+
+The code is shown but not executed, as you can see above.
+
+### echo
+
+If you set `#| echo: false`, the code will not show, but it will be executed (unless you prevent it from executing some other way).
+
+```{r}
+#| echo: false
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dnorm(x)), type = "l",
+     main = "t-distribution (df = 2.5) vs. normal, log scale",
+     ylab = "log density")
+lines(x, log(dt(x, df = 2.5)), col = "red")
+legend("topright", c("normal", "t-dist."), 
+       lty = c(1, 1), col = c("black", "red"),
+       cex = 0.7)
+```
+
+Above, we see the output without the code chunk. With `#| echo: false`, the code is executed but not *echoed*, i.e. the code chunk is hidden.
+
+### include
+
+If you set `#| include: false`, the code will be executed, but **nothing** is shown:
+
+-   no code
+-   no output
+-   no plots
+-   no warnings/messages
+
+Compare to `echo`, which also allows the code to be executed and hides the code, while it allows output, plots, warnings and messages.
+
+```{r}
+#| include: false
+print("The code will not show")
+x <- seq(-4, 4, 1e-4)
+plot(x, log(dt(x, df = 2.5)), type = "l",
+     main = "t-distribution, log scale")
+```
+
+This can be useful if you want to run some code given in the assignment or computer lab without including it in your lab report.
+
+### warning
+
+If you set `#| warning: false`, warnings will not be included.
+
+```{r}
+#| warning: false
+# log(-1) will normally produce the warning text 
+# "Warning in log(-1) : NaNs produced"
+# but not when we include #| warning: false
+log(-1)
+```
+
+Use `#| warning: false` to supress most warnings. Standard warning messages do not belong in lab reports or home assignments.
+
+### message
+
+If you set `#| message: false`, messages will not be included (warnings may still be included).
+
+```{r}
+#| message: false
+message("This message will not print")
+```

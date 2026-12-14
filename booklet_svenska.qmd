@@ -25,16 +25,12 @@ Det här är ett exempel på hur en del av en bra laborationsrapport eller inlä
 
 ------------------------------------------------------------------------
 
-Grupp 3: Gerolamo Cardano och Ove Frank.
-
 ## Inledning
 
 I den här uppgiften skulle vi analysera datamängden `olympic_athletes` från paketet `olympicAthletes`. Vi följde exemplet i datorlaborationsinstruktionerna och använde paketen i `tidyverse` för att bearbeta data och skapa diagram.
 
 ```{r}
-#| echo: false
-#| message: false
-#| warning: false
+#| include: false
 library(olympicAthletes)
 library(tidyverse)
 library(patchwork)
@@ -168,13 +164,11 @@ Lådagrammet visar tydligt minimi- och maximivärdena (175 cm och 200 cm, inga o
 
 Upprepa inte all text i inlämningsuppgiften eller labrapportintruktionerna. För varje uppgift kan ni antingen sammanfatta vad ni skulle göra, som i uppgift 1, eller återge hela eller delar av den aktuella problemtexten, som i uppgift 2. Oavsett vilket bör ni använda tydliga rubriker så att den som rättar enkelt kan hitta era svar, till exempel ”Uppgift 1”.
 
-Vårt exempel är skrivet i Quarto, vilket gör det mycket enkelt att inkludera kod. Det betyder inte att ni ska ta med all kod i den färdiga rapporten. Kod som är gemensam för alla studenter bör inte inkluderas i rapporten. Meddelanden och varningar bör också döljas. Ni kan utesluta dessa delar med lämpliga *exekveringsalternativ* i början av kodblocket.
+Vårt exempel är skrivet i Quarto, vilket gör det mycket enkelt att inkludera kod. Det betyder inte att ni ska ta med all kod i den färdiga rapporten. Kod som ges som en del av uppgiften bör döljas och ska inte synas i rapporten. Meddelanden och varningar bör också döljas. Ni kan utesluta dessa delar med lämpliga *exekveringsalternativ* i början av kodblocket.
 
 ::: {.callout-note icon=false  title="Exempel på exekveringsalternativ"}
 ```
-#| echo: false
-#| message: false
-#| warning: false
+#| include: false
 library(olympicAthletes)
 library(tidyverse)
 library(patchwork)
